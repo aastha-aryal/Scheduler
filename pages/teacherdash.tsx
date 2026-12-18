@@ -37,11 +37,11 @@ export default function TeacherDash({ user, slots, names, today }: Props) {
 
       <section className="panel">
         <h2>Today</h2>
-        <TodayList slots={slots} names={names} today={today} show="class" />
+        <TodayList slots={slots} names={names}show="class" />
       </section>
 
       <h2 style={{ marginBottom: 12, fontSize: "1.05rem" }}>This week</h2>
-      <WeekGrid slots={slots} names={names} today={today} show="class" />
+      <WeekGrid slots={slots} names={names} show="class" />
     </Layout>
   );
 }

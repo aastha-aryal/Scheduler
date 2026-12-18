@@ -4,8 +4,8 @@ export interface User extends PublicUser { passwordHash: string; }
 export interface Slot { id: string; department: string; semester: number; section: string; day: number; start: string; end: string; subject: string; teacher: string; room: string; }
 
 // Edit these to match your college.
-export const DEPARTMENTS = ["Computer Engineering", "Civil Engineering", "Electronics Engineering", "BBA", "BSc CSIT"];
-export const SECTIONS = ["A", "B", "C"];
+export const DEPARTMENTS = ["Computer Engineering", "Civil Engineering", "Electronics Engineering", "Electrical Engineering", "Architecture"];
+export const SECTIONS = ["A", "B"];
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 export const homeFor = (role: Role) => `/${role}dash`;

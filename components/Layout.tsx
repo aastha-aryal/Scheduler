@@ -5,7 +5,7 @@ import type { PublicUser } from "@/lib/types";
 import { Brand } from "./Brand";
 
 const NAV = {
-  student: [{ href: "/studentdash", label: "My routine" }],
+  student: [{ href: "/studentdash", label: "My routine" },{ href: "/studentsyllabus", label: "Syllabus" },],
   teacher: [{ href: "/teacherdash", label: "My periods" }],
   admin: [
     { href: "/admindash", label: "Department routine" },
