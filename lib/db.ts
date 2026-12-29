@@ -5,7 +5,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 let ready: Promise<unknown> | null = null;
 
 // Tables are created automatically on the first query.
-async function q(sql: string, params: unknown[] = []) {
+export async function q(sql: string, params: unknown[] = []) {
   ready ??= pool.query(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
@@ -15,6 +15,19 @@ async function q(sql: string, params: unknown[] = []) {
       id SERIAL PRIMARY KEY, department TEXT NOT NULL, semester INT NOT NULL, section TEXT NOT NULL,
       day INT NOT NULL CHECK (day BETWEEN 0 AND 5), start_time TEXT NOT NULL, end_time TEXT NOT NULL,
       subject TEXT NOT NULL, teacher TEXT NOT NULL, room TEXT NOT NULL);
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+    CREATE TABLE IF NOT EXISTS assessments (
+      id SERIAL PRIMARY KEY, department TEXT NOT NULL, semester INT NOT NULL, section TEXT NOT NULL,
+      subject TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL, full_marks NUMERIC NOT NULL,
+      UNIQUE (department, semester, section, subject, title));
+    CREATE TABLE IF NOT EXISTS marks (
+      assessment_id INT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+      student_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      score NUMERIC NOT NULL, PRIMARY KEY (assessment_id, student_id));
+    CREATE TABLE IF NOT EXISTS attendance (
+      department TEXT NOT NULL, semester INT NOT NULL, section TEXT NOT NULL, subject TEXT NOT NULL,
+      day DATE NOT NULL, student_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      present BOOLEAN NOT NULL, PRIMARY KEY (student_id, subject, day));
   `).catch((e) => { ready = null; throw e; });
   await ready;
   return (await pool.query(sql, params)).rows;
@@ -88,4 +101,27 @@ export const setEmail = (id: string, email: string) =>
 export async function findByEmail(email: string) {
   const [r] = await q(`SELECT username FROM users WHERE email = $1`, [email]);
   return r ? getUserByUsername(r.username) : null;
+}
+
+export async function replaceSlots(
+  department: string, semesters: number[],
+  slots: { semester: number; section: string; day: number; start: string; end: string; subject_name: string; teacher_id: string; room: string }[],
+) {
+  await q("SELECT 1"); // makes sure the tables exist
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("DELETE FROM slots WHERE department = $1 AND semester = ANY($2::int[])", [department, semesters]);
+    for (const s of slots)
+      await c.query(
+        `INSERT INTO slots (department, semester, section, day, start_time, end_time, subject, teacher, room)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [department, s.semester, s.section, s.day, s.start, s.end, s.subject_name, s.teacher_id, s.room]);
+    await c.query("COMMIT");
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
 }

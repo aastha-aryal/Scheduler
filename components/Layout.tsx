@@ -5,14 +5,16 @@ import type { PublicUser } from "@/lib/types";
 import { Brand } from "./Brand";
 
 const NAV = {
-  student: [{ href: "/studentdash", label: "My routine" },{ href: "/studentsyllabus", label: "Syllabus" },],
-  teacher: [{ href: "/teacherdash", label: "My periods" }],
+  student: [{ href: "/studentdash", label: "My routine" },{ href: "/studentsyllabus", label: "Syllabus" }, { href: "/attendance", label: "Attendance" }, { href: "/marks", label: "Assessment marks" }, { href: "/calendar", label: "Calendar" }],
+  teacher: [{ href: "/teacherdash", label: "My periods" }, { href: "/attendance", label: "Attendance" }, { href: "/marks", label: "Assessment marks" }, { href: "/calendar", label: "Calendar" }],
   admin: [
     { href: "/admindash", label: "Department routine" },
-    { href: "/adminschedule", label: "Create & reschedule" },
+    { href: "/adminschedule", label: "Create schedule" },
+    { href: "/adminreschedule", label: "Reschedule" },
+    { href: "/calendar", label: "Calendar" },
   ],
 };
-const ROLE_LABEL = { student: "Student", teacher: "Teacher", admin: "Head of department" };
+const ROLE_LABEL = { student: "Student", teacher: "Teacher", admin: "Year Coordinator" };
 
 /** Sidebar + page area used by every dashboard. */
 export function Layout({ user, children }: { user: PublicUser; children: React.ReactNode }) {

@@ -1,5 +1,6 @@
 /* global.css */
 @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Mukta:wght@500;800&display=swap");
 @import "tailwindcss";
 
 :root{--ink:#172554;--blue:#3347d6;--bg:#eef1fb;--card:#fff;--line:#d9def2;--sun:#ffc53d;--red:#c8324a}
@@ -44,3 +45,15 @@
 @media(max-width:760px){.auth,.shell,.row,.row3{grid-template-columns:1fr}.auth-side{padding:24px}.mini-grid{display:none}.content{padding:16px}}
 .chap{padding-left:20px}.chap li{margin-bottom:10px}
 .pdf-frame{width:100%;height:70vh;border:1px solid var(--line);border-radius:10px}
+.success{background:#e3f4ee;color:#0f7b5f;padding:10px 14px;border-radius:10px;margin-bottom:12px}
+.score{width:90px}.low{color:var(--red);font-weight:600}
+.cal{background:var(--card);border-radius:20px;overflow:hidden;border:1px solid var(--line);max-width:880px;font-family:Mukta,Figtree,sans-serif}
+.cal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px;background:var(--ink);color:#fff;text-align:center}
+.cal-head h2{margin:0;font:800 2rem/1.3 Mukta,sans-serif}.cal-head .btn{border-color:#ffffff66;background:transparent}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:10px}
+.cal-dow{text-align:center;font-weight:800;padding:4px 0}
+.cal-day{position:relative;aspect-ratio:1;border:0;border-radius:12px;background:var(--bg);color:inherit;cursor:pointer;font:800 clamp(1.1rem,3.5vw,2rem) Mukta,sans-serif}
+.cal-day small{position:absolute;right:6px;bottom:2px;font-size:.7rem;font-weight:500;opacity:.7}
+.cal-grid .off{color:var(--red)}.cal-day.off{background:#fde8ec}
+.cal-day.today{background:var(--sun);color:var(--ink)}.cal-day[aria-pressed=true]{outline:3px solid var(--blue)}
+.cal-foot{padding:12px 20px;border-top:1px solid var(--line)}
