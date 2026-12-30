@@ -1,8 +1,12 @@
 import type { GetServerSideProps } from "next";
+import { RoutineSheet } from "@/components/RoutineSheet";
+import { routineFor } from "@/lib/routine";
+import { Notices } from "@/components/Notices";
+import { noticesFor } from "@/lib/academics";
 import { Layout } from "@/components/Layout";
-import { TodayList, WeekGrid } from "@/components/RoutineViews";
+import { WeekGrid } from "@/components/RoutineViews";
 import { guardPage, publicUser } from "@/lib/auth";
-import { nameMap, slotsForUser } from "@/lib/db";
+import { nameMap } from "@/lib/db";
 import { useState } from "react";
 import { SYLLABUS,SOURCES } from "@/lib/syllabus";
 import { todayIndex, type PublicUser, type Slot } from "@/lib/types";
@@ -10,6 +14,8 @@ import { todayIndex, type PublicUser, type Slot } from "@/lib/types";
 interface Props {
   user: PublicUser;
   slots: Slot[];
+  demo: boolean;
+  notices: string[];
   names: Record<string, string>;
   today: number;
 }
@@ -21,14 +27,15 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   return {
     props: {
       user: publicUser(g.user),
-      slots: await slotsForUser(g.user), // only this student's department, semester and section
+      ...(await routineFor(g.user)),
+      notices: await noticesFor(g.user),
       names: await nameMap(),
       today: todayIndex(),
     },
   };
 };
 
-export default function StudentDash({ user, slots, names, today }: Props) {
+export default function StudentDash({ user, slots, demo, names, notices }: Props) {
   return (
     <Layout user={user}>
       <div className="page-head">
@@ -38,13 +45,12 @@ export default function StudentDash({ user, slots, names, today }: Props) {
         </div>
       </div>
 
-      <section className="panel">
-        <h2>Today</h2>
-        <TodayList slots={slots} names={names} show="teacher" />
-      </section>
+      <Notices notices={notices} />
+
+      <RoutineSheet slots={slots} names={names} demo={demo} department={user.department} />
 
       <h2 style={{ marginBottom: 12, fontSize: "1.05rem" }}>This week</h2>
-      <WeekGrid slots={slots} names={names} show="teacher" />
+      <WeekGrid slots={slots.filter((s) => s.subject !== "Break" && s.section === user.section)} names={names} show="teacher" />
       <SyllabusPanel department={user.department} semester={user.semester ?? 1} />
     </Layout>
   );

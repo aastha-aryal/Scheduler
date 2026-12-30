@@ -10,7 +10,7 @@ function key() {
   return new TextEncoder().encode(s);
 }
 export const signToken = (s: Session) =>
-  new SignJWT(s).setProtectedHeader({ alg: "HS256" }).setExpirationTime("7d").sign(key());
+  new SignJWT(s).setProtectedHeader({ alg: "HS256" }).setExpirationTime("30d").sign(key());
 
 export async function readToken(token?: string): Promise<Session | null> {
   if (!token) return null;

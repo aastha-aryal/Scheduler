@@ -1,65 +1,43 @@
 import { q } from "./db";
+import { bsLabel } from "./nepali";
+import { EXAMS, type ClassKey, type Sheet, type SheetType } from "./sheet";
+import { listedStudents } from "./students";
 import type { User } from "./types";
 
-export interface ClassKey { department: string; semester: number; section: string; subject: string; }
-export interface Student { id: number; username: string; name: string; }
-export interface Assessment { id: number; title: string; kind: string; full: number; scores: Record<string, number>; }
-
-const WHERE = "department = $1 AND semester = $2 AND section = $3 AND subject = $4";
+const KEY = "department = $1 AND semester = $2 AND section = $3 AND subject = $4";
 const args = (c: ClassKey) => [c.department, c.semester, c.section, c.subject];
 
-/** The class + subject pairs this teacher has periods for. This is the permission rule. */
-export const teacherClasses = (username: string): Promise<ClassKey[]> =>
-  q(`SELECT DISTINCT department, semester, section, subject FROM slots WHERE teacher = $1
-     ORDER BY semester, section, subject`, [username]) as Promise<ClassKey[]>;
-
-export async function teaches(u: User, c: ClassKey) {
-  return (await teacherClasses(u.username)).some((x) =>
-    x.department === c.department && x.semester === c.semester && x.section === c.section && x.subject === c.subject);
+/** Teachers: classes they have periods for. Students: their class. HOD: the department. */
+export async function classesFor(u: User): Promise<ClassKey[]> {
+  const [where, p] = u.role === "teacher" ? ["teacher = $1", [u.username]]
+    : u.role === "admin" ? ["department = $1", [u.department]]
+    : ["department = $1 AND semester = $2 AND section = $3", [u.department, u.semester, u.section]];
+  return await q(`SELECT DISTINCT department, semester, section, subject FROM slots
+    WHERE ${where} AND subject <> 'Break' ORDER BY semester, section, subject`, p as unknown[]) as ClassKey[];
 }
-export const roster = (c: ClassKey): Promise<Student[]> =>
-  q(`SELECT id, username, name FROM users WHERE role = 'student' AND department = $1 AND semester = $2 AND section = $3
-     ORDER BY name`, args(c).slice(0, 3)) as Promise<Student[]>;
-
-export async function classAssessments(c: ClassKey): Promise<Assessment[]> {
-  const rows = await q(`SELECT a.id, a.title, a.kind, a.full_marks::float AS full,
-    COALESCE(json_object_agg(m.student_id, m.score) FILTER (WHERE m.student_id IS NOT NULL), '{}') AS scores
-    FROM assessments a LEFT JOIN marks m ON m.assessment_id = a.id WHERE ${WHERE} GROUP BY a.id ORDER BY a.id`, args(c));
-  return rows as Assessment[];
+export async function getSheet(c: ClassKey, type: SheetType): Promise<Sheet | null> {
+  const [r] = await q(`SELECT data FROM sheets WHERE ${KEY} AND type = $5`, [...args(c), type]);
+  return r?.data ?? null;
 }
-/** Only the signed-in student's own marks. */
-export const studentMarks = (id: string) =>
-  q(`SELECT a.id, a.semester, a.subject, a.title, a.kind, a.full_marks::float AS full, m.score::float AS score
-     FROM marks m JOIN assessments a ON a.id = m.assessment_id WHERE m.student_id = $1
-     ORDER BY a.semester DESC, a.subject, a.id`, [id]);
-
-export const studentAttendance = (id: string) =>
-  q(`SELECT semester, subject, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE present)::int AS present,
-     COALESCE(array_agg(to_char(day, 'YYYY-MM-DD') ORDER BY day DESC) FILTER (WHERE NOT present), '{}') AS missed
-     FROM attendance WHERE student_id = $1 GROUP BY semester, subject ORDER BY semester DESC, subject`, [id]);
-
-export async function classAttendance(c: ClassKey, day: string) {
-  const rows = await q(`SELECT student_id, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE present)::int AS present,
-    bool_or(present) FILTER (WHERE day = $5) AS today
-    FROM attendance WHERE ${WHERE} GROUP BY student_id`, [...args(c), day]);
-  return rows as { student_id: number; total: number; present: number; today: boolean | null }[];
+/** Roll numbers and names for a new sheet: the college list, else an earlier sheet or signed-up students. */
+export async function startRows(c: ClassKey) {
+  const listed = listedStudents(c.department, c.semester, c.section);
+  if (listed.length) return listed.map((s) => ({ roll: s.roll, name: s.name, values: {} }));
+  const [old] = await q(`SELECT data FROM sheets WHERE department = $1 AND semester = $2 AND section = $3 LIMIT 1`, args(c).slice(0, 3));
+  const known: { roll: string; name: string }[] = old ? old.data.rows : (await q(`SELECT name FROM users WHERE role = 'student'
+    AND department = $1 AND semester = $2 AND section = $3 ORDER BY name`, args(c).slice(0, 3))).map((r) => ({ roll: "", name: r.name }));
+  return Array.from({ length: Math.max(48, known.length) }, (_, i) => ({ roll: known[i]?.roll ?? "", name: known[i]?.name ?? "", values: {} }));
 }
+export const saveSheet = (c: ClassKey, type: SheetType, data: Sheet) =>
+  q(`INSERT INTO sheets VALUES ($1,$2,$3,$4,$5,$6)
+     ON CONFLICT (department, semester, section, subject, type) DO UPDATE SET data = $6`, [...args(c), type, JSON.stringify(data)]);
 
-// Each save is a single statement, so it either fully succeeds or changes nothing.
-export async function saveAssessment(c: ClassKey, title: string, kind: string, full: number, scores: Record<string, number | null>) {
-  const [a] = await q(`INSERT INTO assessments (department, semester, section, subject, title, kind, full_marks)
-    VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (department, semester, section, subject, title)
-    DO UPDATE SET kind = $6, full_marks = $7 RETURNING id`, [...args(c), title, kind, full]);
-  const entries = Object.entries(scores);
-  await q(`WITH gone AS (DELETE FROM marks WHERE assessment_id = $1 AND student_id = ANY($2::int[]))
-    INSERT INTO marks SELECT $1, key::int, value::numeric FROM json_each_text($3) WHERE value IS NOT NULL`,
-    [a.id, entries.filter(([, v]) => v === null).map(([k]) => k),
-     JSON.stringify(Object.fromEntries(entries.filter(([, v]) => v !== null)))]);
+/** "ADT1 of Big Data ..." lines for a student's class, newest exam first. */
+export async function noticesFor(u: User) {
+  const rows = await q(`SELECT subject, data FROM sheets WHERE type = 'marks' AND department = $1 AND semester = $2 AND section = $3`,
+    [u.department, u.semester, u.section]);
+  return rows.flatMap((r) => EXAMS.filter(([k]) => r.data.dates[k]).map(([k, label]) => ({
+    day: r.data.dates[k] as string,
+    text: `${label} marks of ${r.subject}: exam taken by ${r.data.by[k]} on ${bsLabel(r.data.dates[k])}`,
+  }))).sort((a, b) => b.day.localeCompare(a.day)).map((n) => n.text);
 }
-export const removeAssessment = (c: ClassKey, id: number) =>
-  q(`DELETE FROM assessments WHERE ${WHERE} AND id = $5`, [...args(c), id]);
-
-export const saveAttendance = (c: ClassKey, day: string, present: Record<string, boolean>) =>
-  q(`INSERT INTO attendance SELECT $1, $2, $3, $4, $5, key::int, value::boolean FROM json_each_text($6)
-     ON CONFLICT (student_id, subject, day) DO UPDATE SET present = EXCLUDED.present`,
-    [...args(c), day, JSON.stringify(present)]);

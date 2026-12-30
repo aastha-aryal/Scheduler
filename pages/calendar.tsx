@@ -1,21 +1,28 @@
 import type { GetServerSideProps } from "next";
 import { useState } from "react";
+import { RoutineSheet } from "@/components/RoutineSheet";
+import { nameMap } from "@/lib/db";
+import { routineFor } from "@/lib/routine";
+import { EVENTS } from "@/lib/routine-data";
+import type { Slot } from "@/lib/types";
 import { Layout } from "@/components/Layout";
 import { publicUser, userFromRequest } from "@/lib/auth";
-import { bsMonth, LAST_MONTH, MONTHS, MONTHS_EN, nepaliDigits, toBS, todayISO } from "../lib/nepali";
+import { bsMonth, LAST_MONTH, MONTHS_EN, toBS, todayISO } from "@/lib/nepali";
 import type { PublicUser } from "@/lib/types";
 
-export const getServerSideProps: GetServerSideProps<{ user: PublicUser; today: string }> = async (ctx) => {
+interface Props { user: PublicUser; today: string; slots: Slot[]; demo: boolean; names: Record<string, string> }
+
+export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const user = await userFromRequest(ctx.req);
   if (!user) return { redirect: { destination: "/login", permanent: false } };
-  return { props: { user: publicUser(user), today: todayISO() } };
+  return { props: { user: publicUser(user), today: todayISO(), names: await nameMap(), ...(await routineFor(user)) } };
 };
 
-const WEEK = ["आइत", "सोम", "मंगल", "बुध", "बिहि", "शुक्र", "शनि"];
+const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const isOff = (weekday: number) => weekday === 0 || weekday === 6; // Sunday and Saturday
 const ad = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
 
-export default function Calendar({ user, today }: { user: PublicUser; today: string }) {
+export default function Calendar({ user, today, slots, demo, names }: Props) {
   const current = toBS(today)?.index ?? 0;
   const [index, setIndex] = useState(current);
   const [picked, setPicked] = useState(today);
@@ -33,8 +40,8 @@ export default function Calendar({ user, today }: { user: PublicUser; today: str
         <div className="cal-head">
           <button className="btn small" aria-label="Previous month" disabled={index === 0} onClick={() => setIndex(index - 1)}>‹</button>
           <div>
-            <h2>{MONTHS[month]} {nepaliDigits(year)}</h2>
-            <div>{MONTHS_EN[month]} {year} BS, {span[0]} to {span[1]}</div>
+            <h2>{MONTHS_EN[month]} {year}</h2>
+            <div>{span[0]} to {span[1]}</div>
           </div>
           <button className="btn small" aria-label="Next month" disabled={index === LAST_MONTH} onClick={() => setIndex(index + 1)}>›</button>
         </div>
@@ -46,8 +53,10 @@ export default function Calendar({ user, today }: { user: PublicUser; today: str
             return (
               <button key={iso} onClick={() => setPicked(iso)} aria-pressed={iso === picked}
                 aria-label={`${i + 1} ${MONTHS_EN[month]}${isOff(d.getUTCDay()) ? ", holiday" : ""}`}
-                className={`cal-day${isOff(d.getUTCDay()) ? " off" : ""}${iso === today ? " today" : ""}`}>
-                {nepaliDigits(i + 1)}
+                title={EVENTS[`${month + 1}-${i + 1}`]?.name}
+                className={`cal-day${EVENTS[`${month + 1}-${i + 1}`]?.holiday ? " hol" : ""}${isOff(d.getUTCDay()) ? " off" : ""}${iso === today ? " today" : ""}`}>
+                {i + 1}
+                {EVENTS[`${month + 1}-${i + 1}`] && <i />}
                 <small>{d.getUTCDate()}</small>
               </button>
             );
@@ -56,10 +65,14 @@ export default function Calendar({ user, today }: { user: PublicUser; today: str
         <div className="cal-foot">
           {chosen ? (
             <><b>{days.indexOf(chosen) + 1} {MONTHS_EN[month]} {year}</b>, {ad(chosen, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.{" "}
-              {isOff(chosen.getUTCDay()) ? "Weekend holiday." : "Working day."}</>
+              {EVENTS[`${month + 1}-${days.indexOf(chosen) + 1}`]?.name ?? (isOff(chosen.getUTCDay()) ? "Weekend holiday." : "Working day.")}</>
           ) : "Select a date to see its details. Saturdays and Sundays are holidays."}
         </div>
       </div>
+      {chosen && <div style={{ marginTop: 24 }}>
+        {EVENTS[`${month + 1}-${days.indexOf(chosen) + 1}`]?.holiday ? <p className="empty">Holiday, no classes.</p>
+          : <RoutineSheet slots={slots} names={names} demo={demo} department={user.department} only={chosen.getUTCDay()} />}
+      </div>}
     </Layout>
   );
 }

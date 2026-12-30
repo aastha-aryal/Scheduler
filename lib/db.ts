@@ -16,18 +16,11 @@ export async function q(sql: string, params: unknown[] = []) {
       day INT NOT NULL CHECK (day BETWEEN 0 AND 5), start_time TEXT NOT NULL, end_time TEXT NOT NULL,
       subject TEXT NOT NULL, teacher TEXT NOT NULL, room TEXT NOT NULL);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
-    CREATE TABLE IF NOT EXISTS assessments (
-      id SERIAL PRIMARY KEY, department TEXT NOT NULL, semester INT NOT NULL, section TEXT NOT NULL,
-      subject TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL, full_marks NUMERIC NOT NULL,
-      UNIQUE (department, semester, section, subject, title));
-    CREATE TABLE IF NOT EXISTS marks (
-      assessment_id INT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
-      student_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      score NUMERIC NOT NULL, PRIMARY KEY (assessment_id, student_id));
-    CREATE TABLE IF NOT EXISTS attendance (
+    ALTER TABLE slots DROP CONSTRAINT IF EXISTS slots_day_check;
+    ALTER TABLE slots ADD CONSTRAINT slots_day_check CHECK (day BETWEEN 0 AND 6);
+    CREATE TABLE IF NOT EXISTS sheets (
       department TEXT NOT NULL, semester INT NOT NULL, section TEXT NOT NULL, subject TEXT NOT NULL,
-      day DATE NOT NULL, student_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      present BOOLEAN NOT NULL, PRIMARY KEY (student_id, subject, day));
+      type TEXT NOT NULL, data JSONB NOT NULL, PRIMARY KEY (department, semester, section, subject, type));
   `).catch((e) => { ready = null; throw e; });
   await ready;
   return (await pool.query(sql, params)).rows;

@@ -8,7 +8,7 @@ const cookie = (value: string, age: number) =>
   `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
 
 export async function startSession(res: NextApiResponse, s: Session) {
-  res.setHeader("Set-Cookie", cookie(await signToken(s), 60 * 60 * 24 * 7));
+  res.setHeader("Set-Cookie", cookie(await signToken(s), 60 * 60 * 24 * 30));
 }
 export const endSession = (res: NextApiResponse) => { res.setHeader("Set-Cookie", cookie("", 0)); };
 

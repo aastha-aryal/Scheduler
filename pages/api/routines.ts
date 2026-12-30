@@ -28,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === "POST") {
     const b = req.body ?? {};
     const slot = {
-      department: user.department, // HODs can only schedule for their own department
+      department: user.department, // YCs can only schedule for their own department
       semester: Number(b.semester),
       section: String(b.section ?? ""),
       day: Number(b.day),

@@ -10,6 +10,7 @@ const classLabel = (s: Slot) => `Sem ${s.semester} · Sec ${s.section}`;
 
 function meta(s: Slot, { names, show }: Opts) {
   const t = names[s.teacher] ?? s.teacher;
+  if (!s.teacher) return "";// demo periods carry the initials in the subject
   if (show === "teacher") return `${t} · Room ${s.room}`;
   if (show === "class") return `${classLabel(s)} · Room ${s.room}`;
   return `${classLabel(s)} · ${t} · Room ${s.room}`;

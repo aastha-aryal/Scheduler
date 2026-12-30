@@ -1,38 +1,44 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { classesFor, getSheet, saveSheet } from "@/lib/academics";
 import { apiUser } from "@/lib/auth";
-import { removeAssessment, roster, saveAssessment, saveAttendance, teaches } from "../../lib/academics";
-import { todayISO } from "../../lib/nepali";
+import { columns, type Sheet } from "@/lib/sheet";
+import { todayISO } from "@/lib/nepali";
 
 /** POST: save marks or attendance. DELETE: remove an assessment. Teachers of that class and subject only. */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed." });
   const user = await apiUser(req, res, "teacher");
   if (!user) return;
   const fail = (error: string, status = 400) => res.status(status).json({ error });
   const b = req.body ?? {};
-  const c = { department: String(b.department), semester: Number(b.semester) || 0, section: String(b.section), subject: String(b.subject) };
-  if (!(await teaches(user, c))) return fail("You don't teach this subject to this class.", 403);
+  const c = (await classesFor(user)).find((x) => x.department === b.department && x.semester === b.semester
+    && x.section === b.section && x.subject === b.subject);
+  if (!c) return fail("You don't teach this subject to this class.", 403);
+  if ((b.type !== "marks" && b.type !== "attendance") || !Array.isArray(b.rows) || b.rows.length > 150) return fail("Invalid sheet.");
 
-  if (req.method === "DELETE") {
-    await removeAssessment(c, Number(b.id) || 0);
-    return res.json({ ok: true });
-  }
-  if (req.method !== "POST") return fail("Method not allowed.", 405);
-  const ids = new Set((await roster(c)).map((s) => String(s.id)));
-  const entries = Object.entries((b.values ?? {}) as Record<string, unknown>);
-  if (entries.some(([id]) => !ids.has(id))) return fail("A student in the list isn't in this class.");
+  const cols = columns(b.type);
+  const text = (v: unknown) => String(v ?? "").trim().slice(0, 80);
+  const data: Sheet = {
+    rows: b.rows.map((r: Sheet["rows"][number]) => ({ roll: text(r?.roll), name: text(r?.name),
+      values: Object.fromEntries(cols.map(([k]) => [k, text(r?.values?.[k])])) })),
+    dates: {}, by: {},
+    hidden: cols.map(([k]) => k).filter((k) => Array.isArray(b.hidden) && b.hidden.includes(k)),
+  };
+  const ok = b.type === "marks" ? /^(\d{1,3}(\.\d+)?|A)?$/i : /^(\d{1,3}(\.\d+)?%?)?$/;
+  if (data.rows.some((r) => cols.some(([k]) => !ok.test(r.values[k]))))
+    return fail(b.type === "marks" ? "Marks must be numbers, or A for absent." : "Attendance must be a number or a percentage.");
 
-  if (b.type === "attendance") {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.day) || Number.isNaN(Date.parse(b.day)) || b.day > todayISO())
-      return fail("Choose today or an earlier date.");
-    if (entries.some(([, v]) => typeof v !== "boolean")) return fail("Invalid attendance.");
-    await saveAttendance(c, b.day, b.values);
-  } else {
-    const title = String(b.title ?? "").trim(), full = Number(b.full);
-    if (!title || !["assessment", "internal"].includes(b.kind) || !(full > 0 && full <= 1000))
-      return fail("Enter a title and full marks.");
-    if (entries.some(([, v]) => v !== null && !(typeof v === "number" && v >= 0 && v <= full)))
-      return fail(`Marks must be between 0 and ${full}.`);
-    await saveAssessment(c, title, b.kind, full, b.values);
+  if (b.type === "marks") {
+    const old = await getSheet(c, "marks");
+    const column = (s: Sheet | null, k: string) => JSON.stringify(s?.rows.map((r) => [r.roll, r.values[k]]));
+    for (const [k, label] of cols) {
+      if (!data.rows.some((r) => r.values[k])) continue;
+      const day = String(b.dates?.[k] ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > todayISO()) return fail(`Choose the exam date for ${label}.`);
+      data.dates[k] = day;
+      data.by[k] = old?.by[k] && old.dates[k] === day && column(old, k) === column(data, k) ? old.by[k] : user.name;
+    }
   }
+  await saveSheet(c, b.type, data);
   res.json({ ok: true });
 }

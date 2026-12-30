@@ -1,5 +1,5 @@
 import { useRouter } from "next/router";
-import type { ClassKey } from "@/lib/academics";
+import type { ClassKey } from "../lib/sheet";
 
 export const classLabel = (c: ClassKey) => `${c.subject}, Semester ${c.semester}, Section ${c.section}`;
 

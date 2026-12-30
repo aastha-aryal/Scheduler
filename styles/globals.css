@@ -57,3 +57,10 @@
 .cal-grid .off{color:var(--red)}.cal-day.off{background:#fde8ec}
 .cal-day.today{background:var(--sun);color:var(--ink)}.cal-day[aria-pressed=true]{outline:3px solid var(--blue)}
 .cal-foot{padding:12px 20px;border-top:1px solid var(--line)}
+
+.routine{border-collapse:collapse;width:100%;min-width:900px;background:#fff;color:#111;text-align:center;font-size:.82rem}
+.routine th,.routine td{border:1px solid #333;padding:6px}.routine tr.now th{background:var(--sun)}.routine .red{color:var(--red)}
+.day.weekend{background:#fde8ec;color:var(--red)}
+.sheet th,.sheet td{border:1px solid var(--line);padding:2px 6px}.sheet input{border:0;background:transparent;width:100%;min-width:56px;padding:5px;color:inherit;font:inherit}.sheet input:focus{outline:2px solid var(--blue)}
+.cal-head{background:linear-gradient(120deg,#3347d6,#8b2fc9 55%,#c8324a)}.cal-day{background:#eaf0ff}.cal-day.off,.cal-day.hol{background:#ffdfe5;color:var(--red)}.cal-day.today{background:var(--sun)}
+.cal-day i{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--red)}
