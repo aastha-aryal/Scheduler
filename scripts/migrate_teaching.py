@@ -102,7 +102,7 @@ def main() -> None:
             continue
         seen_names.add(name_key)
         code_raw = str(row.get("Teacher Code") or "").strip()
-        code = code_raw if re.fullmatch(r"T\\d{3}", code_raw) else ""
+        code = code_raw if re.fullmatch(r"T\d{3}", code_raw) else ""
         passport = supplied_by_name.get(norm(code)) if code else None
         passport = passport or supplied_by_name.get(name_key) or old_by_name.get(name_key)
         if not passport:
