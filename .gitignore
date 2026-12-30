@@ -2,3 +2,4 @@ node_modules
 .next
 .env.local
 student-logins-*.csv
+*-logins-*.csv
