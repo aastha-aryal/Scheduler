@@ -66,10 +66,15 @@ def main() -> None:
         raise SystemExit("Set TEACHER_PASSPORTS_JSON to the existing 36 passport mappings before migration.")
     try:
         passport_map = json.loads(mapping_text)
+        employment_overrides = json.loads(os.environ.get("TEACHER_EMPLOYMENT_OVERRIDES_JSON", "{}"))
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"TEACHER_PASSPORTS_JSON is not valid JSON: {exc}")
+        raise SystemExit(f"An environment JSON value is invalid: {exc}")
     if not isinstance(passport_map, dict) or len(passport_map) != 36:
         raise SystemExit("The secret passport mapping must be a JSON object with exactly 36 entries.")
+    if len({str(v).strip() for v in passport_map.values()}) != 36:
+        raise SystemExit("The 36 existing passport IDs must be unique.")
+    if not isinstance(employment_overrides, dict):
+        raise SystemExit("TEACHER_EMPLOYMENT_OVERRIDES_JSON must be a JSON object.")
 
     wb = load_workbook(workbook_path, read_only=True, data_only=True)
     if "Teacher_Directory" not in wb.sheetnames:
@@ -96,17 +101,22 @@ def main() -> None:
         if name_key in seen_names:
             continue
         seen_names.add(name_key)
-        code = str(row.get("Teacher Code") or "").strip()
+        code_raw = str(row.get("Teacher Code") or "").strip()
+        code = code_raw if re.fullmatch(r"T\\d{3}", code_raw) else ""
         passport = supplied_by_name.get(norm(code)) if code else None
         passport = passport or supplied_by_name.get(name_key) or old_by_name.get(name_key)
         if not passport:
             passport = "TCH-" + (slug(code) if code else slug(name))
         employment_raw = str(row.get("Employment Status") or "").strip().casefold()
-        employment = "full-time" if employment_raw == "full time" else "part-time"
+        employment = "full-time" if employment_raw == "full time" else "part-time" if employment_raw == "part time" else None
+        if employment is None:
+            override = employment_overrides.get(code) if code else None
+            override = override or employment_overrides.get(name)
+            if override not in ("full-time", "part-time"):
+                raise SystemExit(f"Employment type is missing for {name}. Set TEACHER_EMPLOYMENT_OVERRIDES_JSON for this teacher.")
+            employment = override
         history = split_subjects(str(row.get("Expertise / Subjects (taught in routines)") or ""))
         notes = str(row.get("Notes") or "").strip()
-        if employment_raw not in ("full time", "part time"):
-            notes = (notes + " " if notes else "") + "Employment type not specified in the source workbook."
         teachers.append({
             "passport": passport,
             "name": name,
