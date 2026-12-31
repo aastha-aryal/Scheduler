@@ -7,7 +7,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import pg from "pg";
 
-const { teachers, slots } = JSON.parse(readFileSync("lib/teaching.json", "utf8"));
+const { teachers } = JSON.parse(readFileSync("lib/teacher.json", "utf8"));
+const { slots } = JSON.parse(readFileSync("lib/routine.json", "utf8"));
 const flag = (f) => process.argv.includes(f);
 const chars = "abcdefghjkmnpqrstuvwxyz23456789";
 const dept = "Computer Engineering";
@@ -16,7 +17,9 @@ const logins = ["name,username,password"];
 const usernames = {};
 await db.connect();
 try {
-  for (const [wanted, name] of Object.entries(teachers)) {
+  for (const teacher of teachers) {
+  const wanted = teacher.id;
+  const name = teacher.name;
     // Reuse the account of a teacher who already signed up under the same name.
     const found = (await db.query("SELECT username, role FROM users WHERE username=$1 OR (role='teacher' AND lower(name)=lower($2))",
       [wanted, name])).rows[0];
